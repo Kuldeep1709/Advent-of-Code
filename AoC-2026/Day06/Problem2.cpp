@@ -1,3 +1,4 @@
+
 #include <bits/stdc++.h>
 using namespace std;
 
@@ -5,79 +6,94 @@ using pii = pair<int,int>;
 
 const int lines = 1560;
 const int target = 2026;
-map<int, vector<int>> adj;
-
-int dist(int src){
-    queue<int> q;
-    q.push(src); 
-    q.push(-1); // partition
-    int ans = 0;
-    set<int> vis;
-    while(!q.empty()){
-        ans++;
-        while(!q.empty() && q.front() != -1){
-            int curr = q.front(); q.pop();
-            for(int nxt: adj[curr]){
-                if(vis.count(nxt)) continue;
-                if(nxt == target) return ans;
-                q.push(nxt);
-                vis.insert(nxt);
-            }
-        }
-        q.pop(); // -1;
-        if(q.empty()) break;
-        q.push(-1);
-    }
-    return -1;
-}
 
 const int sx1 = 47, sy1 = 30;
 const int sx2 = 29, sy2 = 59;
 const int sx3 = 56, sy3 = 35;
-const int sx4 = 49, sy4 = 58;
+
+map<int, vector<int>> adj;
+map<int, map<int,int>> minDist;
+
+void dist(int src){
+    queue<int> q;
+    q.push(src);
+    q.push(-1);
+
+    int ans = 0;
+    set<int> vis;
+    vis.insert(src);
+    minDist[src][src] = 0;
+
+    while(!q.empty()){
+        ans++;
+
+        while(!q.empty() && q.front() != -1){
+            int curr = q.front(); q.pop();
+
+            for(int nxt: adj[curr]){
+                if(vis.count(nxt)) continue;
+                q.push(nxt);
+                vis.insert(nxt);
+                minDist[src][nxt] = ans;
+            }
+        }
+
+        q.pop();
+        if(q.empty()) break;
+        q.push(-1);
+    }
+}
 
 void solve(){
-    int dist1 = dist(1), dist2 = dist(2);
-    int dist3 = dist(3), dist4 = dist(1074);
+    for(auto &[u, edges]: adj) dist(u); // ASSP
+    map<int,pii> pos;
+    pos[1] = {sx1, sy1};
+    pos[2] = {sx2, sy2};
+    pos[3] = {sx3, sy3};
 
-    set<pii> s1;
-    for(int x=0; x <= dist1; x++){
-        int y = dist1 - x;
-        s1.insert({sx1+x, sy1+y});
-        s1.insert({sx1-x, sy1+y});
-        s1.insert({sx1+x, sy1-y});
-        s1.insert({sx1-x, sy1-y});
-    }
-    set<pii> s2;
-    for(int x=0; x <= dist2; x++){
-        int y = dist2 - x;
-        s2.insert({sx2+x, sy2+y});
-        s2.insert({sx2-x, sy2+y});
-        s2.insert({sx2+x, sy2-y});
-        s2.insert({sx2-x, sy2-y});
-    }
-    set<pii> s3;
-    for(int x=0; x <= dist3; x++){
-        int y = dist3 - x;
-        s3.insert({sx3+x, sy3+y});
-        s3.insert({sx3-x, sy3+y});
-        s3.insert({sx3+x, sy3-y});
-        s3.insert({sx3-x, sy3-y});
-    }
+    while(!pos.count(target)){
+        bool found = false;
+        for(auto &[v, edges]: adj){
+            if(pos.count(v)) continue;
 
-    set<pii> s4;
-    for(int x=0; x <= dist4; x++){
-        int y = dist4 - x;
-        s4.insert({sx4+x, sy4+y});
-        s4.insert({sx4-x, sy4+y});
-        s4.insert({sx4+x, sy4-y});
-        s4.insert({sx4-x, sy4-y});
-    }
-    for(auto &[x,y]: s1){
-        if(s2.count({x,y}) && s3.count({x,y}) && s4.count({x,y})){
-            cout << x << "," << y << "\n";
+            set<pii> candidates;
+
+            auto [sx, sy] = pos.begin()->second;
+            int d1 = minDist[pos.begin()->first][v];
+
+            for(int x=0; x <= d1; x++){
+                int y = d1 - x;
+                candidates.insert({sx+x, sy+y});
+                candidates.insert({sx-x, sy+y});
+                candidates.insert({sx+x, sy-y});
+                candidates.insert({sx-x, sy-y});
+            }
+
+            set<pii> valid;
+            for(auto &[x,y]: candidates){
+                bool ok = true;
+                for(auto &[u, p]: pos){
+                    if(abs(x-p.first) + abs(y-p.second) != minDist[u][v]){
+                        ok = false;
+                        break;
+                    }
+                }
+                if(ok) valid.insert({x,y});
+            }
+
+            if(valid.size() == 1){
+                pos[v] = *valid.begin();
+                found = true;
+                break;
+            }
+        }
+        if(!found){
+            cout << "Could not determine any more vertices uniquely\n";
+            return;
         }
     }
+
+    cout << pos[target].first << "," << pos[target].second << "\n";
 }
 
 int main(){
@@ -104,10 +120,28 @@ int main(){
     return 0;
 }
 
-/* Algorithm-----------------------------
-1. using 3 given fixed vertices we can find the ranges of x,y of target via mod equations
-that is |x - a| + |y - b| = d  then  0 <= x <= d and 0 <= x <= d
+/*
+Algorithm-----------------------------
 
-2. Found point with ID 1074 having (49,58) unique coords
-3. use these 4 points to estimate range of point with ID 2026
---------------------------------------*/
+1. Build the graph using the given wire connections.
+
+2. Precompute All-Pairs Shortest Paths (ASSP) using BFS
+   from every vertex. Store the distances in minDist[u][v].
+
+3. Initially, we know the coordinates of vertices 1, 2 and 3.
+
+4. For every vertex whose coordinates are not yet known:
+   - Use its distance from the first known vertex to generate
+     all possible coordinates.
+   - Filter these candidates using Manhattan distances from
+     all other known vertices.
+   - If exactly one candidate remains, its coordinates are
+     uniquely determined.
+
+5. Add the newly determined vertex and its coordinates to
+   the set of known vertices.
+
+6. Repeat steps 4-5 until the coordinates of vertex 2026
+   are uniquely determined.
+
+---------------------------------------*/
