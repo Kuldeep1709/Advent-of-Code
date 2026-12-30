@@ -6,9 +6,9 @@ I try to solve each year's problem set using **different programming languages**
 
 ### File Structure 
 Each year has its own directory, and solutions inside are written in the chosen language for that year.
-| Year     | 2025 | 2024 | 2023 | 2015 |
-|----------|------|------|------|------|
-| Language | Java  | C++  | C++  | Python |
+| Year    | 2026 | 2025 | 2024 | 2023 | 2015 |
+|----------|-------|------|------|------|------|
+| Language | C++ | Java  | C++  | C++  | Python |
 
 ---
 ## 🙂 ThankYou!
